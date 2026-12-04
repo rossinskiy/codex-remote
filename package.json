@@ -1,0 +1,37 @@
+{
+  "name": "codex-remote",
+  "version": "0.1.0",
+  "description": "Run Codex CLI exactly as usual, and watch and drive it from your phone through a password-protected web page.",
+  "license": "MIT",
+  "type": "commonjs",
+  "bin": {
+    "codex-remote": "bin/codex-remote.js"
+  },
+  "scripts": {
+    "hub": "node src/hub.js",
+    "test": "node test/run.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "node-pty": "^1.1.0",
+    "ws": "^8.18.0"
+  },
+  "keywords": [
+    "codex",
+    "remote",
+    "terminal",
+    "pty",
+    "mobile"
+  ],
+  "files": [
+    "bin",
+    "src",
+    "public",
+    "README.md",
+    "LICENSE"
+  ]
+}
