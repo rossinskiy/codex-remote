@@ -67,6 +67,16 @@ const ok = (name) => { pass++; console.log('  ok  ' + name); };
   const chat = got.filter((m) => m.t === 'chat').flatMap((m) => m.messages).concat(got.find((m) => m.t === 'snap').messages);
   assert(chat.some((m) => m.role === 'user' && m.text === 'hello from phone') && chat.some((m) => m.role === 'assistant' && m.text.includes('you said')), JSON.stringify(chat)); ok('chat view receives user and assistant messages');
 
+  // phone asks for a smaller window, then gives it back
+  ph.send(JSON.stringify({ t: 'fit', id: list[0].id, cols: 50, rows: 20 })); await sleep(600);
+  got.length = 0; ph.send(JSON.stringify({ t: 'sub', id: list[0].id })); await sleep(400);
+  const snapSmall = got.find((m) => m.t === 'snap');
+  assert(snapSmall.cols === 50 && snapSmall.rows === 20, 'fit applied: ' + snapSmall.cols + 'x' + snapSmall.rows); ok('phone can fit the codex window to its screen');
+  ph.send(JSON.stringify({ t: 'unfit', id: list[0].id })); await sleep(600);
+  got.length = 0; ph.send(JSON.stringify({ t: 'sub', id: list[0].id })); await sleep(400);
+  const snapBig = got.find((m) => m.t === 'snap');
+  assert(snapBig.cols === 100 && snapBig.rows === 30, 'restored: ' + snapBig.cols + 'x' + snapBig.rows); ok('real window size is restored');
+
   wrap.write('quit\r'); await sleep(1200);
   const after = (await new Promise((res) => { ph.send(JSON.stringify({ t: 'sub', id: list[0].id })); setTimeout(res, 200); }), got.filter((m) => m.t === 'sessions').pop().list);
   assert.strictEqual(after[0].alive, false); ok('ended chat is marked ended');
