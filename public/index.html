@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Codex Remote</title>
+<meta name="description" content="Watch and drive your Codex CLI chats from your phone.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/vendor/xterm.css">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<!-- login -->
+<main id="login" class="login" hidden>
+  <form id="login-form" class="login-card" autocomplete="on">
+    <div class="brand big"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="15" fill="currentColor" opacity=".12"/><path d="M22 20l-12 12 12 12M42 20l12 12-12 12" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M36 17l-8 30" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg><span>Codex Remote</span></div>
+    <h1>Your chats, from anywhere.</h1>
+    <p class="lead">Enter the password you set with <code>codex-remote</code> on your PC.</p>
+    <label class="field" for="password">Password</label>
+    <div class="pw">
+      <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
+      <button type="button" id="pw-toggle" class="ghost" aria-label="Show password" aria-pressed="false">Show</button>
+    </div>
+    <p id="login-error" class="error" role="alert" hidden></p>
+    <button class="btn primary" type="submit" id="login-btn">Sign in</button>
+  </form>
+</main>
+
+<!-- app -->
+<div id="app" class="app" hidden>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="/" aria-label="Codex Remote, home"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="15" fill="currentColor" opacity=".12"/><path d="M22 20l-12 12 12 12M42 20l12 12-12 12" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M36 17l-8 30" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg><span>Codex Remote</span></a>
+      <div class="top-actions">
+        <button id="acct-btn" class="pill" type="button" aria-haspopup="dialog">Account</button>
+        <button id="theme-btn" class="icon" type="button" aria-label="Toggle light and dark theme">
+          <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+          <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>
+        </button>
+        <button id="logout-btn" class="icon" type="button" aria-label="Sign out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <div class="shell" id="main" tabindex="-1">
+    <aside class="list-pane" id="list-pane" aria-label="Chats">
+      <h2 class="pane-title">Chats</h2>
+      <ul id="session-list" class="rows"></ul>
+      <div id="empty" class="empty" hidden>
+        <p class="empty-title">No active chats.</p>
+        <p class="dim">Start one on your PC:</p>
+        <div class="cmd"><code>codex-remote</code><button class="copy" type="button" data-copy="codex-remote">Copy</button></div>
+      </div>
+    </aside>
+
+    <section class="chat-pane" id="chat-pane" aria-label="Chat" hidden>
+      <div class="chat-head">
+        <button id="back-btn" class="ghost back" type="button" aria-label="Back to chats">&lsaquo; Chats</button>
+        <div class="chat-title"><strong id="chat-title"></strong><span id="chat-sub" class="dim"></span></div>
+        <div class="tabs" role="tablist">
+          <button role="tab" id="tab-chat" aria-selected="true" type="button">Chat</button>
+          <button role="tab" id="tab-term" aria-selected="false" type="button">Terminal</button>
+        </div>
+        <button id="restart-btn" class="ghost" type="button" title="Restart codex and resume this chat">Restart</button>
+      </div>
+      <div id="ended" class="notice" hidden>This chat has ended on your PC.</div>
+      <div class="views">
+        <div id="chat-view" class="chat-view" role="log" aria-live="polite"></div>
+        <div id="term-view" class="term-view" hidden><div id="term"></div></div>
+        <button id="to-bottom" class="to-bottom" type="button" aria-label="Scroll to latest" hidden>&darr;</button>
+      </div>
+      <form id="composer" class="composer" autocomplete="off">
+        <div class="keys" aria-label="Quick keys">
+          <button type="button" data-key="esc">Esc</button>
+          <button type="button" data-key="up">&uarr;</button>
+          <button type="button" data-key="down">&darr;</button>
+          <button type="button" data-key="tab">Tab</button>
+          <button type="button" data-key="enter">Enter</button>
+          <button type="button" data-key="y">y</button>
+          <button type="button" data-key="n">n</button>
+          <button type="button" data-key="ctrlc" class="warn">Ctrl+C</button>
+        </div>
+        <div class="send-row">
+          <textarea id="msg" rows="1" placeholder="Message Codex" enterkeyhint="send" aria-label="Message"></textarea>
+          <button class="btn primary send" type="submit" id="send-btn">Send</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <dialog id="acct-dialog" class="sheet" aria-labelledby="acct-title">
+    <div class="sheet-in">
+      <div class="sheet-head"><h2 id="acct-title">Codex accounts</h2><button class="ghost" id="acct-close" type="button">Close</button></div>
+      <p class="dim small">Same list as <code>codex-auth list</code> on your PC. Switching here or there updates both. Chats that are already open pick up the new account after a restart.</p>
+      <ul id="acct-list" class="rows"></ul>
+      <p id="acct-error" class="error" role="alert" hidden></p>
+    </div>
+  </dialog>
+</div>
+
+<noscript><p class="noscript">This page needs JavaScript.</p></noscript>
+<script src="/vendor/xterm.js"></script>
+<script src="/vendor/addon-fit.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
