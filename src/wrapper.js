@@ -176,7 +176,16 @@ async function main(argv) {
   let child = null;
   let restarting = false;
   let chatId = null;
-  const size = () => ({ cols: process.stdout.columns || 80, rows: process.stdout.rows || 24 });
+  let forced = null; // size requested by the phone page, null means follow this terminal
+  const readSize = () => ({ cols: process.stdout.columns || 80, rows: process.stdout.rows || 24 });
+  let real = readSize(); // this terminal's own size, kept apart from what the phone asked for
+  const realSize = () => real;
+  const size = () => forced || realSize();
+  const applySize = () => {
+    const s = size();
+    if (child) child.resize(s.cols, s.rows);
+    sendHub({ t: 'size', cols: s.cols, rows: s.rows });
+  };
 
   // ----- hub link (auto reconnect) -----
   let ws = null;
@@ -202,8 +211,10 @@ async function main(argv) {
       if (m.t === 'in' && child) child.write(m.d);
       else if (m.t === 'chatid') chatId = m.id;
       else if (m.t === 'restart') restart();
+      else if (m.t === 'fit') { forced = { cols: m.cols, rows: m.rows }; applySize(); }
+      else if (m.t === 'unfit') { if (forced) { forced = null; applySize(); } }
     });
-    sock.on('close', () => { if (ws === sock) { ws = null; if (!closing) setTimeout(connect, 2000).unref(); } });
+    sock.on('close', () => { if (ws === sock) { ws = null; if (!closing) setTimeout(() => ensureHub(cfg.port).then(connect), 2000).unref(); } });
     sock.on('error', () => {});
   };
   connect();
@@ -236,9 +247,11 @@ async function main(argv) {
   process.stdin.resume();
   process.stdin.on('data', (d) => { if (child) child.write(d.toString('utf8')); });
   process.stdout.on('resize', () => {
-    const s = size();
-    if (child) child.resize(s.cols, s.rows);
-    sendHub({ t: 'size', cols: s.cols, rows: s.rows });
+    const now = readSize();
+    // our own resize of the PTY can echo back here, only a different size is a real window change
+    if (forced && now.cols === forced.cols && now.rows === forced.rows) return;
+    real = now;
+    applySize();
   });
   for (const sig of ['SIGTERM', 'SIGHUP']) process.on(sig, () => { if (child) child.kill(); finish(143); });
 
