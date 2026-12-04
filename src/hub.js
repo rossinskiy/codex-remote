@@ -6,6 +6,8 @@ const http = require('http');
 const path = require('path');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
+const { Terminal } = require('@xterm/headless');
+const { SerializeAddon } = require('@xterm/addon-serialize');
 const cfgLib = require('./config');
 const rollout = require('./rollout');
 const accounts = require('./accounts');
@@ -21,7 +23,7 @@ const MIME = {
   '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8',
   '.ico': 'image/x-icon', '.png': 'image/png', '.webmanifest': 'application/manifest+json',
 };
-const BUFFER_LIMIT = 400 * 1024;
+const SCROLLBACK = 3000;
 const MAX_ENDED = 20;
 const SESSION_TTL = 30 * 24 * 3600 * 1000;
 
@@ -102,6 +104,7 @@ function pruneEnded() {
   while (ended.length > MAX_ENDED) {
     const s = ended.shift();
     if (s.tailFile) claimed.delete(s.tailFile);
+    s.vt.dispose();
     sessions.delete(s.id);
   }
 }
@@ -116,7 +119,10 @@ function onWrapper(ws) {
       if (!/^[0-9a-f-]{8,64}$/i.test(id)) return ws.close();
       s = sessions.get(id);
       if (!s) {
-        s = { id, buffer: '', messages: [], busy: false, tail: null, tailFile: null, chatId: null };
+        s = { id, messages: [], busy: false, tail: null, tailFile: null, chatId: null };
+        s.vt = new Terminal({ cols: m.cols || 80, rows: m.rows || 24, scrollback: SCROLLBACK, allowProposedApi: true });
+        s.ser = new SerializeAddon();
+        s.vt.loadAddon(s.ser);
         sessions.set(id, s);
       }
       Object.assign(s, {
@@ -124,15 +130,17 @@ function onWrapper(ws) {
         startedAt: s.startedAt || m.startedAt || Date.now(), cols: m.cols || 80, rows: m.rows || 24,
         alive: true, ws, title: makeTitle(m.cwd),
       });
+      if (s.vt.cols !== s.cols || s.vt.rows !== s.rows) s.vt.resize(s.cols, s.rows);
+      if (s.chatId) ws.send(JSON.stringify({ t: 'chatid', id: s.chatId }));
       pushSessions();
     } else if (!s) {
       return;
     } else if (m.t === 'out') {
-      s.buffer += m.d;
-      if (s.buffer.length > BUFFER_LIMIT) s.buffer = s.buffer.slice(-BUFFER_LIMIT);
+      s.vt.write(m.d);
       broadcast({ t: 'out', id: s.id, d: m.d }, (b) => b.sub === s.id);
     } else if (m.t === 'size') {
       s.cols = m.cols; s.rows = m.rows;
+      s.vt.resize(s.cols, s.rows);
       broadcast({ t: 'size', id: s.id, cols: s.cols, rows: s.rows }, (b) => b.sub === s.id);
     } else if (m.t === 'exit') {
       s.alive = false; s.busy = false; s.endedAt = Date.now(); s.exitCode = m.code;
@@ -314,6 +322,7 @@ server.on('upgrade', (req, socket, head) => {
 
 async function onBrowser(ws) {
   ws.sub = null;
+  ws.fitted = new Set();
   browsers.add(ws);
   ws.send(JSON.stringify({ t: 'sessions', list: [...sessions.values()].map(summary) }));
   ws.send(JSON.stringify(await accountsPayload(false)));
@@ -322,13 +331,25 @@ async function onBrowser(ws) {
     try { m = JSON.parse(raw); } catch { return; }
     if (m.t === 'sub') {
       const s = sessions.get(m.id);
-      ws.sub = s ? s.id : null;
-      if (s) ws.send(JSON.stringify({ t: 'snap', id: s.id, buffer: s.buffer, cols: s.cols, rows: s.rows, messages: s.messages, busy: s.busy, alive: s.alive }));
+      ws.sub = null;
+      if (!s) return;
+      // Flush pending output, then send the exact screen and start live updates in the same tick.
+      s.vt.write('', () => {
+        if (ws.readyState !== 1) return;
+        ws.send(JSON.stringify({ t: 'snap', id: s.id, buffer: s.ser.serialize(), cols: s.vt.cols, rows: s.vt.rows, messages: s.messages, busy: s.busy, alive: s.alive }));
+        ws.sub = s.id;
+      });
       return;
     }
     const s = sessions.get(m.id);
     if (!s || !s.alive || !s.ws) return;
-    if (m.t === 'in' && typeof m.d === 'string' && m.d.length < 8192) {
+    if (m.t === 'fit') {
+      const cols = Math.floor(m.cols), rows = Math.floor(m.rows);
+      if (cols >= 20 && cols <= 300 && rows >= 8 && rows <= 120) { ws.fitted.add(s.id); s.ws.send(JSON.stringify({ t: 'fit', cols, rows })); }
+    } else if (m.t === 'unfit') {
+      ws.fitted.delete(s.id);
+      s.ws.send(JSON.stringify({ t: 'unfit' }));
+    } else if (m.t === 'in' && typeof m.d === 'string' && m.d.length < 8192) {
       s.ws.send(JSON.stringify({ t: 'in', d: m.d }));
     } else if (m.t === 'send' && typeof m.text === 'string' && m.text.length < 100000) {
       // Bracketed paste keeps newlines inside the message; the delayed Enter submits it.
@@ -338,7 +359,11 @@ async function onBrowser(ws) {
       s.ws.send(JSON.stringify({ t: 'restart' }));
     }
   });
-  ws.on('close', () => browsers.delete(ws));
+  ws.on('close', () => {
+    browsers.delete(ws);
+    // give the PC its real window size back when the phone goes away
+    for (const id of ws.fitted) { const s = sessions.get(id); if (s && s.ws) s.ws.send(JSON.stringify({ t: 'unfit' })); }
+  });
 }
 
 function log(level, msg) {
