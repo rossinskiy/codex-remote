@@ -61,11 +61,14 @@
       <div class="chat-head">
         <button id="back-btn" class="ghost back" type="button" aria-label="Back to chats">&lsaquo; Chats</button>
         <div class="chat-title"><strong id="chat-title"></strong><span id="chat-sub" class="dim"></span></div>
-        <div class="tabs" role="tablist">
-          <button role="tab" id="tab-chat" aria-selected="true" type="button">Chat</button>
-          <button role="tab" id="tab-term" aria-selected="false" type="button">Terminal</button>
-        </div>
         <button id="restart-btn" class="ghost" type="button" title="Restart codex and resume this chat">Restart</button>
+        <div class="chat-tools">
+          <div class="tabs" role="tablist">
+            <button role="tab" id="tab-chat" aria-selected="true" type="button">Chat</button>
+            <button role="tab" id="tab-term" aria-selected="false" type="button">Terminal</button>
+          </div>
+          <button id="fit-btn" class="ghost fit" type="button" aria-pressed="true" title="Resize the Codex window to fit this screen while you look at it" hidden>Fit to screen</button>
+        </div>
       </div>
       <div id="ended" class="notice" hidden>This chat has ended on your PC.</div>
       <div class="views">

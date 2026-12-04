@@ -89,7 +89,10 @@ a { color: inherit; }
 
 /* chat pane */
 .chat-pane { display: flex; flex-direction: column; height: calc(100dvh - 52px); min-width: 0; }
-.chat-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.chat-head { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "back title restart" "tools tools tools"; align-items: center; gap: 6px 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.chat-head .back { grid-area: back; } .chat-head .chat-title { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; } .chat-head #restart-btn { grid-area: restart; }
+.chat-tools { grid-area: tools; display: flex; align-items: center; gap: 8px; }
+.ghost.fit[aria-pressed="true"] { color: var(--accent-text); }
 .chat-title { display: flex; flex-direction: column; min-width: 0; flex: 1 1 120px; line-height: 1.25; }
 .chat-title strong { font-size: 1.0625rem; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-title span { font-size: .8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -99,7 +102,9 @@ a { color: inherit; }
 .notice { background: var(--bg2); color: var(--dim); padding: 10px 16px; font-size: .9375rem; border-bottom: 1px solid var(--line); }
 .views { position: relative; flex: 1; min-height: 0; }
 .chat-view { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; padding: 20px 16px 8px; scroll-behavior: auto; overscroll-behavior: contain; }
-.term-view { position: absolute; inset: 0; overflow: auto; background: #000; padding: 6px; overscroll-behavior: contain; }
+.term-view { position: absolute; inset: 0; overflow: auto; background: #000; padding: 4px; overscroll-behavior: contain; }
+#term { width: 100%; height: 100%; }
+.term-view.scaled #term { width: auto; height: auto; }
 .to-bottom { position: absolute; right: 14px; bottom: 12px; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); color: var(--text); font-size: 1.125rem; cursor: pointer; transition: transform .3s cubic-bezier(.16,1,.3,1); }
 .to-bottom:hover { transform: scale(1.08); }
 
@@ -156,6 +161,7 @@ a { color: inherit; }
   .pane-title { font-size: 2.25rem; padding-top: 28px; }
   .row-name { font-size: 1.125rem; }
   .back { display: none; }
+  .chat-head { grid-template-columns: 1fr auto auto; grid-template-areas: "title tools restart"; }
   .chat-pane[hidden] { display: flex !important; }
   .chat-pane[hidden] > * { visibility: hidden; }
 }

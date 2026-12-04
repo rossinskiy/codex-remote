@@ -25,6 +25,8 @@
   let alive = true;
   let accounts = { accounts: [], active: null };
   let term = null, fit = null, termReady = false, tab = 'chat';
+  let fitOn = localStorage.getItem('cr-fit') ? localStorage.getItem('cr-fit') === '1' : innerWidth < 900;
+  let fitted = false;
 
   // ---------- login ----------
   const showLogin = () => { $('app').hidden = true; $('login').hidden = false; $('password').focus(); };
@@ -83,12 +85,12 @@
     else if (m.t === 'snap' && m.id === current) {
       msgs = m.messages; busy = m.busy; alive = m.alive;
       renderChat(true);
-      if (termReady) { term.reset(); sizeTerm(m.cols, m.rows); term.write(m.buffer); }
+      if (termReady) applySnap(m);
       else pendingSnap = m;
       updateHead();
     } else if (m.t === 'chat' && m.id === current) { msgs.push(...m.messages); appendMessages(m.messages); }
     else if (m.t === 'out' && m.id === current && termReady) term.write(m.d);
-    else if (m.t === 'size' && m.id === current && termReady) sizeTerm(m.cols, m.rows);
+    else if (m.t === 'size' && m.id === current) { const s = sessions.find((x) => x.id === current); if (s) { s.cols = m.cols; s.rows = m.rows; } if (termReady) sizeTerm(m.cols, m.rows); }
   }
 
   // ---------- sessions list ----------
@@ -136,6 +138,7 @@
   }
 
   function closeSession() {
+    releaseFit();
     current = null;
     $('chat-pane').hidden = true;
     document.querySelector('.shell').classList.remove('in-chat');
@@ -262,19 +265,44 @@
     : { background: '#000000', foreground: '#f5f5f7', cursor: '#22c55e', selectionBackground: '#1f3a2a' });
   function ensureTerm() {
     if (term) return;
-    term = new Terminal({ fontFamily: '"JetBrains Mono", Consolas, monospace', fontSize: 12, theme: termTheme(), scrollback: 4000, convertEol: false, allowProposedApi: true });
+    term = new Terminal({ fontFamily: '"JetBrains Mono", Consolas, monospace', fontSize: 12, theme: termTheme(), scrollback: 4000, allowProposedApi: true });
+    fit = new FitAddon.FitAddon();
+    term.loadAddon(fit);
     term.open($('term'));
     term.onData((d) => { if (current && alive) send({ t: 'in', id: current, d }); });
     termReady = true;
-    if (pendingSnap) { sizeTerm(pendingSnap.cols, pendingSnap.rows); term.write(pendingSnap.buffer); pendingSnap = null; }
+    if (pendingSnap) { applySnap(pendingSnap); pendingSnap = null; }
   }
+  function applySnap(m) { term.reset(); sizeTerm(m.cols, m.rows); term.write(m.buffer); }
+  // With "fit" on the font stays readable and the PC window is resized to our screen;
+  // with it off we show the PC size and shrink the font to fit the width.
   function sizeTerm(cols, rows) {
-    const w = $('term-view').clientWidth - 12;
-    const fs = Math.max(5, Math.min(15, Math.floor((w / (cols * 0.6)) * 10) / 10));
-    term.options.fontSize = fs;
+    const scaled = !fitted;
+    $('term-view').classList.toggle('scaled', scaled);
+    if (scaled) {
+      const w = $('term-view').clientWidth - 8;
+      term.options.fontSize = Math.max(5, Math.min(15, Math.floor((w / (cols * 0.6)) * 10) / 10));
+    } else term.options.fontSize = 12;
     term.resize(cols, rows);
   }
-  addEventListener('resize', () => { const s = sessions.find((x) => x.id === current); if (termReady && s) sizeTerm(s.cols, s.rows); });
+  function requestFit() {
+    if (!current || !alive || tab !== 'term' || !fitOn || !termReady) return;
+    term.options.fontSize = 12;
+    $('term-view').classList.remove('scaled');
+    const d = fit.proposeDimensions();
+    if (!d || !d.cols || !d.rows) return;
+    fitted = true;
+    send({ t: 'fit', id: current, cols: d.cols, rows: d.rows });
+  }
+  function releaseFit() {
+    if (fitted && current) send({ t: 'unfit', id: current });
+    fitted = false;
+  }
+  let fitTimer = null;
+  const refit = () => { clearTimeout(fitTimer); fitTimer = setTimeout(() => { if (tab !== 'term') return; if (fitOn) requestFit(); else { const s = sessions.find((x) => x.id === current); if (termReady && s) sizeTerm(s.cols, s.rows); } }, 250); };
+  addEventListener('resize', refit);
+  if (window.visualViewport) visualViewport.addEventListener('resize', refit);
+  addEventListener('pagehide', releaseFit);
 
   function setTab(name) {
     tab = name;
@@ -282,15 +310,23 @@
     $('tab-term').setAttribute('aria-selected', String(name === 'term'));
     $('chat-view').hidden = name !== 'chat';
     $('term-view').hidden = name !== 'term';
+    $('fit-btn').hidden = name !== 'term';
     $('to-bottom').hidden = true;
     if (name === 'term') {
       ensureTerm();
-      const s = sessions.find((x) => x.id === current);
-      if (s) { sizeTerm(s.cols, s.rows); if (!pendingSnap) { send({ t: 'sub', id: current }); } }
-    } else toBottom();
+      send({ t: 'sub', id: current });
+      requestFit();
+    } else { releaseFit(); toBottom(); }
   }
   $('tab-chat').addEventListener('click', () => setTab('chat'));
   $('tab-term').addEventListener('click', () => setTab('term'));
+  $('fit-btn').setAttribute('aria-pressed', String(fitOn));
+  $('fit-btn').addEventListener('click', () => {
+    fitOn = !fitOn;
+    localStorage.setItem('cr-fit', fitOn ? '1' : '0');
+    $('fit-btn').setAttribute('aria-pressed', String(fitOn));
+    if (fitOn) requestFit(); else { releaseFit(); send({ t: 'sub', id: current }); }
+  });
 
   // ---------- accounts ----------
   function acctLabel(a) { return a.alias || a.name || a.email || 'Account ' + a.number; }
