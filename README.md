@@ -16,7 +16,7 @@ codex-remote resume     # same as: codex resume
 
 - A list of every active Codex chat on your PC (one row per `codex-remote` window).
 - A chat view: your messages, Codex replies, and one-line tool activity. Send messages from the page.
-- A terminal view: the exact screen of that session, plus quick keys (Esc, arrows, Tab, Enter, y, n, Ctrl+C) for approval prompts.
+- A terminal view: the exact screen of that session, plus quick keys (Esc, arrows, Tab, Enter, y, n, Ctrl+C) for approval prompts. With **Fit to screen** on (the default on phones) Codex is redrawn at your phone's width so the text stays readable, and the PC window gets its real size back when you leave the terminal view or close the page.
 - An account sheet that mirrors `codex-auth`. Switch account on the phone or with `codex-auth switch` on the PC, both stay in sync.
 - Dark and light theme, works in a phone browser, no app to install.
 
